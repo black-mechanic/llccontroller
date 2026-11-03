@@ -62,6 +62,8 @@ void Send_Data_Packet_PWM(void)
 {
 // Собрать данные и закодировать для ШИМ
 	uint8_t Udc = Get_Udc_Value();
+	my_graph_byte = Udc;
+	send_byte_to_graph();
 	Convert_Data_to_WPulse(Udc, &pwm_tx_buffer.Udc[0]);
 
 // Формируем буфер со значением тока

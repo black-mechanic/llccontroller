@@ -28,6 +28,7 @@
 /* USER CODE BEGIN Includes */
 #include "ADC_data_collection.h"
 #include "Packet_data_transmission.h"
+#include "SEGGER_RTT.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -50,7 +51,8 @@
 #endif
 #endif /* DUAL_CORE_BOOT_SYNC_SEQUENCE */
 
-
+// Размер буфера для графика (выберите с запасом, например, 256 или 512 байт)
+#define GRAPH_BUFFER_SIZE 256
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -61,7 +63,8 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-
+static uint8_t rtt_graph_buffer[GRAPH_BUFFER_SIZE];
+volatile uint8_t my_graph_byte = 0; // Переменная должна быть глобальной!
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -74,7 +77,18 @@ void User_MPU_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+void init_graph_rtt(void)
+{
+    // Инициализируем Канал №1 и даем ему имя "JScope_B" (B = unsigned 8-bit byte)
+    SEGGER_RTT_ConfigUpBuffer(1, "JScope_u2", rtt_graph_buffer, GRAPH_BUFFER_SIZE, SEGGER_RTT_MODE_NO_BLOCK_SKIP);
+}
+void send_byte_to_graph(void)
+{
+	uint16_t data = 0;
+	data = (uint16_t)my_graph_byte;
+    // Отправляем ровно 1 байт из переменной value в Канал №1
+    SEGGER_RTT_Write(1, &data, 2);
+}
 /* USER CODE END 0 */
 
 /**
@@ -158,6 +172,7 @@ Error_Handler();
   MX_ADC2_Init();
   MX_TIM1_Init();
   /* USER CODE BEGIN 2 */
+  init_graph_rtt();
   Run_Udc_Service_Collection();
   Run_AI1_2_Service_Collection();
   // Включаем таймер TIM3 здесь т.к. он общий инициатор для Udc и AI1_2
@@ -171,9 +186,10 @@ Error_Handler();
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-  	HAL_Delay(200);
+  	HAL_Delay(2000);
   	//uint8_t current_voltage = Get_Latest_ADC3_Value();
   	//Send_Data_Packet_PWM();
+  	//SEGGER_RTT_WriteString(0, "Hello");
 	__NOP();
 	//HAL_GPIO_TogglePin(CM7_LED_GPIO_Port, CM7_LED_Pin);
     /* USER CODE END WHILE */
