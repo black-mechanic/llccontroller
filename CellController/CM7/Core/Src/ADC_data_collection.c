@@ -83,14 +83,21 @@ void Run_Temp1_2_Service_Collection(void)
 
 uint8_t Get_Udc_Value(void)
 {
-	// Атомарно забираем значение аппаратного счетчика BDMA
-	// (Используем синтаксис HAL для получения указателя на регистры текущего канала)
-	uint32_t cndtr = ((BDMA_Channel_TypeDef *)hadc3.DMA_Handle->Instance)->CNDTR;
+	 uint8_t val0, val1;
 
-	// Если cndtr = 1, то 2 - 1 = 1, но нам нужен индекс 0.
-	// Корректная формула: cndtr & 1 (выделяем младший бит).
-	// Если cndtr = 2 (0b10) -> индекс 0. Если cndtr = 1 (0b01) -> индекс 1.
-	return Udc3_buffer[cndtr & 1];
+	    // Входим в критическую секцию (отключаем прерывания ядра)
+	    uint32_t primask_bit = __get_PRIMASK();
+	    __disable_irq();
+
+	    // Мгновенное чтение памяти без риска, что ядро переключится на другую задачу
+	    val0 = Udc3_buffer[0];
+	    val1 = Udc3_buffer[1];
+
+	    // Возвращаем состояние прерываний обратно
+	    __set_PRIMASK(primask_bit);
+
+	    // Возвращаем сглаженное значение
+	    return (uint8_t)((val0 + val1) >> 1);
 }
 
 void Get_AI1_2_Values(uint8_t *AI1, uint8_t *AI2)

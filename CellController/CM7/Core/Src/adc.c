@@ -185,7 +185,7 @@ void MX_ADC3_Init(void)
   /** Common config
   */
   hadc3.Instance = ADC3;
-  hadc3.Init.ClockPrescaler = ADC_CLOCK_ASYNC_DIV10;
+  hadc3.Init.ClockPrescaler = ADC_CLOCK_ASYNC_DIV2;
   hadc3.Init.ScanConvMode = ADC_SCAN_DISABLE;
   hadc3.Init.EOCSelection = ADC_EOC_SINGLE_CONV;
   hadc3.Init.LowPowerAutoWait = DISABLE;
@@ -197,12 +197,16 @@ void MX_ADC3_Init(void)
   hadc3.Init.ConversionDataManagement = ADC_CONVERSIONDATA_DMA_CIRCULAR;
   hadc3.Init.Overrun = ADC_OVR_DATA_OVERWRITTEN;
   hadc3.Init.LeftBitShift = ADC_LEFTBITSHIFT_NONE;
-  hadc3.Init.OversamplingMode = DISABLE;
-  hadc3.Init.Oversampling.Ratio = 1;
+  hadc3.Init.OversamplingMode = ENABLE;
+  hadc3.Init.Oversampling.Ratio = 4;
+  hadc3.Init.Oversampling.RightBitShift = ADC_RIGHTBITSHIFT_2;
+  hadc3.Init.Oversampling.TriggeredMode = ADC_TRIGGEREDMODE_SINGLE_TRIGGER;
+  hadc3.Init.Oversampling.OversamplingStopReset = ADC_REGOVERSAMPLING_CONTINUED_MODE;
   if (HAL_ADC_Init(&hadc3) != HAL_OK)
   {
     Error_Handler();
   }
+  hadc3.Init.ClockPrescaler = ADC_CLOCK_ASYNC_DIV10;
   hadc3.Init.Resolution = ADC_RESOLUTION_8B;
   if (HAL_ADC_Init(&hadc3) != HAL_OK)
   {
@@ -213,7 +217,7 @@ void MX_ADC3_Init(void)
   */
   sConfig.Channel = ADC_CHANNEL_11;
   sConfig.Rank = ADC_REGULAR_RANK_1;
-  sConfig.SamplingTime = ADC_SAMPLETIME_2CYCLES_5;
+  sConfig.SamplingTime = ADC_SAMPLETIME_64CYCLES_5;
   sConfig.SingleDiff = ADC_SINGLE_ENDED;
   sConfig.OffsetNumber = ADC_OFFSET_NONE;
   sConfig.Offset = 0;
@@ -223,7 +227,16 @@ void MX_ADC3_Init(void)
     Error_Handler();
   }
   /* USER CODE BEGIN ADC3_Init 2 */
+  // Перезаписываем делитель обратно на DIV2 прямо перед стартом
+  ADC3_COMMON->CCR &= ~ADC_CCR_PRESC;       // Сбрасываем старый делитель DIV10
+  ADC3_COMMON->CCR |= ADC_CLOCK_ASYNC_DIV2; // Принудительно задаем аппаратный DIV2
 
+  // И не забываем обновить поле структуры на случай, если HAL будет его читать
+  hadc3.Init.ClockPrescaler = ADC_CLOCK_ASYNC_DIV2;
+  if (HAL_ADC_Init(&hadc3) != HAL_OK)
+  {
+	  Error_Handler();
+  }
   /* USER CODE END ADC3_Init 2 */
 
 }
