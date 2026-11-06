@@ -81,6 +81,32 @@ void Run_Temp1_2_Service_Collection(void)
 			Error_Handler(); }
 }
 
+// Функция принимает новое значение с АЦП и возвращает отфильтрованное медианой
+uint8_t MedianFilter3(uint8_t datum)
+{
+	// Буфер для хранения 3 последних измерений
+	static uint8_t buf[3] = {0};
+
+    // Сдвигаем историю измерений (кольцевой буфер)
+    buf[0] = buf[1];
+    buf[1] = buf[2];
+    buf[2] = datum;
+
+    // Быстрое дерево сравнений для поиска центрального (медианного) значения
+    if (buf[0] > buf[1])
+    {
+        if (buf[1] > buf[2]) return buf[1]; // Ряд: 0 > 1 > 2
+        if (buf[0] > buf[2]) return buf[2]; // Ряд: 0 > 2 > 1
+        return buf[0];                      // Ряд: 2 > 0 > 1
+    }
+    else
+    {
+        if (buf[0] > buf[2]) return buf[0]; // Ряд: 1 > 0 > 2
+        if (buf[1] > buf[2]) return buf[2]; // Ряд: 1 > 2 > 0
+        return buf[1];                      // Ряд: 2 > 1 > 0
+    }
+}
+
 uint8_t Get_Udc_Value(void)
 {
 	 uint8_t val0, val1;
@@ -96,8 +122,10 @@ uint8_t Get_Udc_Value(void)
 	    // Возвращаем состояние прерываний обратно
 	    __set_PRIMASK(primask_bit);
 
-	    // Возвращаем сглаженное значение
-	    return (uint8_t)((val0 + val1) >> 1);
+	    // Получаем сглаженное значение на 2-х значениях буфера DMA
+	    uint8_t smooth_out = ((val0 + val1) >> 1);
+	    // Пропускаем через медианный фильтр, который полностью "срежет" пиковые ЭМП-выбросы
+	    return MedianFilter3(smooth_out);
 }
 
 void Get_AI1_2_Values(uint8_t *AI1, uint8_t *AI2)
