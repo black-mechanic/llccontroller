@@ -57,15 +57,13 @@ void send_byte_to_graph(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define ADC_Udc_Period ADC_UDC_PERIOD
-#define ADC_AI_Period ADC_AI_PERIOD
 #define ADC_Temp_Period ADC_TEMP_PERIOD
+#define Send_data_period SEND_DATA_PERIOD
+#define ADC_Udc_Period ADC_UDC_PERIOD
+#define Uac_STM_Pin GPIO_PIN_0
+#define Uac_STM_GPIO_Port GPIOC
 #define Udc_STM_Pin GPIO_PIN_1
 #define Udc_STM_GPIO_Port GPIOC
-#define AI1_Pin GPIO_PIN_0
-#define AI1_GPIO_Port GPIOA
-#define AI2_Pin GPIO_PIN_1
-#define AI2_GPIO_Port GPIOA
 #define TH1_STM_Pin GPIO_PIN_2
 #define TH1_STM_GPIO_Port GPIOA
 #define TH2_STM_Pin GPIO_PIN_3

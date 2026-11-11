@@ -40,36 +40,36 @@ void Init_Data_transmission(void)
 	// ШИМ на ножке не появится, пока мы не взведем DMA, так как регистр CCR4 по умолчанию пуст.
     TIM4->CR1 |= TIM_CR1_CEN;
 
-// Готовим таймер по прерыванию которого будет запущен процесс сбора и отправки данных
-    // Включаем тактование TIM7 (находится на шине APB1)
-    RCC->APB1LENR |= RCC_APB1LENR_TIM7EN;
-    // Проверим и дождемся включения тактования (простой барьер)
-    __DSB();
-    // Настройка предделителя и периода
-    TIM7->PSC = TIM7_PRESCALER;	  	// Частота таймера = F_clk / prescaler
-    TIM7->ARR = TIM7_CNT;			// Период срабатывания в тиках
-    // Разрешаем прерывание по обновлению (Update Interrupt)
-    TIM7->DIER |= TIM_DIER_UIE;
-    // Настройка NVIC для ядра M7 + Задаем приоритет (например, 5)
-    NVIC_SetPriority(TIM7_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(), 5, 0));
-    // Включаем прерывание в NVIC
-    NVIC_EnableIRQ(TIM7_IRQn);
-    // Включаем сам таймер
+    // Разрешаем работу цепи внешней синхронизации измерения.
+    // Запуск счёта таймера TIM3 будет из M4
+//    if ((TIM3->CR1 & TIM_CR1_CEN) == 0)
+//    {
+    	TIM3->EGR = TIM_EGR_UG;
+    	// Сбрасываем возможный флаг прерывания и регистр счёта
+    	TIM3->SR = 0;
+    	TIM3->CNT = 0;
+    	// Разрешаем генерацию прерывания при переполнении (Update Event)
+    	TIM3->DIER |= TIM_DIER_UIE;
+    	// Таймер взведен, но бит CEN не установлен. Ждем пинка от M4.
+//    }
+    // Запускаем таймер по прерыванию которого будет запущен процесс сбора и отправки данных наверх
+    TIM7->SR = 0; TIM7->DIER |= TIM_DIER_UIE;
     TIM7->CR1 |= TIM_CR1_CEN;
+
 }
 
 void Send_Data_Packet_PWM(void)
 {
 // Собрать данные и закодировать для ШИМ
-	uint8_t Udc = Get_Udc_Value();
+	uint8_t Udc;
+	uint8_t Uac;
+	// Формируем буфер со значениями напряжений
+	Get_Udc_ac_Values(&Udc, &Uac);
 	my_graph_byte = Udc;
 	//send_byte_to_graph();
 	Convert_Data_to_WPulse(Udc, &pwm_tx_buffer.Udc[0]);
+	Convert_Data_to_WPulse(Uac, &pwm_tx_buffer.Uac[0]);
 
-// Формируем буфер со значением тока
-	uint8_t AI1, AI2;
-	Get_AI1_2_Values(&AI1, &AI2);
-	Convert_Data_to_WPulse(AI1, &pwm_tx_buffer.AI_1[0]);
 // Температура
 	uint8_t Temp1, Temp2;
 	Get_Temp1_2_Values(&Temp1, &Temp2);
@@ -106,16 +106,3 @@ __attribute__((always_inline)) static inline void Convert_Data_to_WPulse(uint8_t
 	buf[3] = PWM_LUT[val3];
 }
 
-void TIM7_IRQHandler(void)
-{
-    // Проверяем, что прерывание вызвано флагом обновления (UIF)
-    if (TIM7->SR & TIM_SR_UIF)
-    {
-        // ВАЖНО: Сбрасываем флаг прерывания
-        TIM7->SR = ~TIM_SR_UIF;
-        Send_Data_Packet_PWM();
-        // Чтение регистра после сброса (требуется для STM32H7,
-        // чтобы конвейер успел обработать сброс флага до выхода из ISR)
-        (void)TIM7->SR;
-    }
-}

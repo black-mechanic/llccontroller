@@ -138,6 +138,11 @@ void HAL_TIM_Base_MspDeInit(TIM_HandleTypeDef* tim_baseHandle)
 }
 
 /* USER CODE BEGIN 1 */
-
+void Run_Clock_TIM3(void)
+{
+	//__HAL_RCC_TIM3_CLK_ENABLE();
+	RCC_C2->APB1LENR |= RCC_APB1LENR_TIM3EN;
+	__DSB();
+}
 /* USER CODE END 1 */
 
