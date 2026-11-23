@@ -42,7 +42,7 @@
 /*                             demonstration code based on hardware semaphore */
 /* This define is present in both CM7/CM4 projects                            */
 /* To comment when developping/debugging on a single core                     */
-//#define DUAL_CORE_BOOT_SYNC_SEQUENCE
+#define DUAL_CORE_BOOT_SYNC_SEQUENCE
 
 #if defined(DUAL_CORE_BOOT_SYNC_SEQUENCE)
 #ifndef HSEM_ID_0
@@ -219,12 +219,13 @@ int main(void)
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
 // СЮДА ПЕРЕХОДИМ НАВСЕГДА
+  HAL_Delay(2000);
   Fast_Pulse_Processing_Loop();
   while (1)
   {
 	__NOP();
 	  // СЮДА МЫ НЕ ПОПАДЁМ НИКОГДА
-	//HAL_Delay(1000);
+	HAL_Delay(1000);
 	//HAL_GPIO_TogglePin(CM4_LED_GPIO_Port, CM4_LED_Pin);
     /* USER CODE END WHILE */
 
@@ -281,6 +282,13 @@ void EXTI15_10_IRQHandler(void)
 	   // Применяем маски напрямую к портам GPIO без всякой математики!
 	   GPIOE->ODR = mask_ring_buffer[current_idx].Port_E_mask;
 	   GPIOJ->ODR = mask_ring_buffer[current_idx].Port_J_mask;
+
+	   // Сбрасываем счетчик в ноль, чтобы гарантировать отсчет полного периода
+	   TIM3->CNT = 0;
+	   // Запускаем таймер. Он отсчитает ARR, вызовет прерывание TIM3_IRQHandler на M7 и сам выключится.
+	   TIM3->CR1 |= TIM_CR1_CEN;
+	   // Только для отладки. PIN INB2
+	   //HAL_GPIO_TogglePin(TOP1_GPIO_Port, TOP1_Pin);
 }
 #pragma GCC pop_options
 

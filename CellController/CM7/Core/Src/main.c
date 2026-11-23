@@ -19,7 +19,6 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "adc.h"
-#include "bdma.h"
 #include "dma.h"
 #include "tim.h"
 #include "gpio.h"
@@ -43,7 +42,7 @@
 /*                             demonstration code based on hardware semaphore */
 /* This define is present in both CM7/CM4 projects                            */
 /* To comment when developping/debugging on a single core                     */
-//#define DUAL_CORE_BOOT_SYNC_SEQUENCE
+#define DUAL_CORE_BOOT_SYNC_SEQUENCE
 
 #if defined(DUAL_CORE_BOOT_SYNC_SEQUENCE)
 #ifndef HSEM_ID_0
@@ -71,6 +70,7 @@ volatile uint8_t my_graph_byte = 0; // Переменная должна быт�
 void SystemClock_Config(void);
 void PeriphCommonClock_Config(void);
 static void MPU_Config(void);
+static void MX_NVIC_Init(void);
 /* USER CODE BEGIN PFP */
 void User_MPU_Config(void);
 /* USER CODE END PFP */
@@ -164,21 +164,22 @@ Error_Handler();
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_DMA_Init();
-  MX_BDMA_Init();
   MX_ADC3_Init();
   MX_TIM3_Init();
   MX_TIM4_Init();
   MX_ADC1_Init();
   MX_ADC2_Init();
   MX_TIM1_Init();
+  MX_TIM7_Init();
+
+  /* Initialize interrupts */
+  MX_NVIC_Init();
   /* USER CODE BEGIN 2 */
-  init_graph_rtt();
+  //init_graph_rtt();
   Run_Udc_Service_Collection();
-  Run_AI1_2_Service_Collection();
-  // Включаем таймер TIM3 здесь т.к. он общий инициатор для Udc и AI1_2
-  if (HAL_TIM_Base_Start(&htim3) != HAL_OK) { Error_Handler(); }
+  Run_Uac_Service_Collection();
   Run_Temp1_2_Service_Collection();
-  HAL_Delay(500);		// Дадим время на сбор и подготовку начальных аналовых значений.
+  //HAL_Delay(500);		// Дадим время на сбор и подготовку начальных аналоговых значений.
   Init_Data_transmission();
   /* USER CODE END 2 */
 
@@ -186,7 +187,7 @@ Error_Handler();
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-  	HAL_Delay(2000);
+  	HAL_Delay(500);
   	//uint8_t current_voltage = Get_Latest_ADC3_Value();
   	//Send_Data_Packet_PWM();
   	//SEGGER_RTT_WriteString(0, "Hello");
@@ -281,6 +282,29 @@ void PeriphCommonClock_Config(void)
   {
     Error_Handler();
   }
+}
+
+/**
+  * @brief NVIC Configuration.
+  * @retval None
+  */
+static void MX_NVIC_Init(void)
+{
+  /* DMA1_Stream0_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 4, 0);
+  HAL_NVIC_EnableIRQ(DMA1_Stream0_IRQn);
+  /* ADC_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(ADC_IRQn, 1, 0);
+  HAL_NVIC_EnableIRQ(ADC_IRQn);
+  /* ADC3_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(ADC3_IRQn, 1, 0);
+  HAL_NVIC_EnableIRQ(ADC3_IRQn);
+  /* TIM3_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(TIM3_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(TIM3_IRQn);
+  /* TIM7_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(TIM7_IRQn, 2, 0);
+  HAL_NVIC_EnableIRQ(TIM7_IRQn);
 }
 
 /* USER CODE BEGIN 4 */
