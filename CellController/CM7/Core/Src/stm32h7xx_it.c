@@ -61,7 +61,6 @@ extern DMA_HandleTypeDef hdma_adc2;
 extern ADC_HandleTypeDef hadc1;
 extern ADC_HandleTypeDef hadc2;
 extern ADC_HandleTypeDef hadc3;
-extern TIM_HandleTypeDef htim3;
 extern TIM_HandleTypeDef htim7;
 /* USER CODE BEGIN EV */
 
@@ -257,35 +256,6 @@ void ADC_IRQHandler(void)
 }
 
 /**
-  * @brief This function handles TIM3 global interrupt.
-  */
-void TIM3_IRQHandler(void)
-{
-  /* USER CODE BEGIN TIM3_IRQn 0 */
-	if (TIM3->SR & TIM_SR_UIF)
-	{
-		// Сбрасываем флаг таймера и очищаем конвейер Cortex-M7
-		TIM3->SR = ~TIM_SR_UIF;
-		(void)TIM3->SR;
-
-		// Одновременный запуск ADC1 и ADC3
-		if ((ADC1->CR & ADC_CR_ADSTART) == 0)
-		{
-			ADC1->CR |= ADC_CR_ADSTART;
-		}
-
-		if ((ADC3->CR & ADC_CR_ADSTART) == 0)
-		{
-			ADC3->CR |= ADC_CR_ADSTART;
-		}
-	}
-  /* USER CODE END TIM3_IRQn 0 */
-  /* USER CODE BEGIN TIM3_IRQn 1 */
-
-  /* USER CODE END TIM3_IRQn 1 */
-}
-
-/**
   * @brief This function handles TIM7 global interrupt.
   */
 void TIM7_IRQHandler(void)
@@ -312,6 +282,8 @@ void TIM7_IRQHandler(void)
 void ADC3_IRQHandler(void)
 {
   /* USER CODE BEGIN ADC3_IRQn 0 */
+	//HAL_GPIO_WritePin(FOut_1_Ind_GPIO_Port, FOut_1_Ind_Pin, GPIO_PIN_RESET);
+	ADC_Start_Stop = 1;
 	// Проверяем флаг окончания регулярного преобразования (EOC)
 	if (ADC3->ISR & ADC_ISR_EOC)
 	{

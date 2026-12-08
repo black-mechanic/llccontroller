@@ -36,10 +36,7 @@ extern "C" {
 
 /* Exported types ------------------------------------------------------------*/
 /* USER CODE BEGIN ET */
-typedef struct {
-    uint32_t Port_E_mask;
-    uint32_t Port_J_mask;
-} gpio_cmd_t;
+
 /* USER CODE END ET */
 
 /* Exported constants --------------------------------------------------------*/
@@ -60,22 +57,15 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define RESOL_Pin GPIO_PIN_2
-#define RESOL_GPIO_Port GPIOE
-#define MCU_Pin GPIO_PIN_0
-#define MCU_GPIO_Port GPIOB
 #define TOP1_Pin GPIO_PIN_9
 #define TOP1_GPIO_Port GPIOE
 #define CTRL_CPU_Pin GPIO_PIN_10
 #define CTRL_CPU_GPIO_Port GPIOB
 #define HSh_CLK_Pin_Pin GPIO_PIN_11
 #define HSh_CLK_Pin_GPIO_Port GPIOB
+#define HSh_CLK_Pin_EXTI_IRQn EXTI15_10_IRQn
 #define BOT1_Pin GPIO_PIN_8
 #define BOT1_GPIO_Port GPIOJ
-#define e_FOut1_Pin GPIO_PIN_8
-#define e_FOut1_GPIO_Port GPIOB
-#define e_FOut2_Pin GPIO_PIN_9
-#define e_FOut2_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 #define CLK_PB11	11	//Для понятного назначения входа прерывания EXTI11 в регистре DMAMUX1

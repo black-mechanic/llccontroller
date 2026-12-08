@@ -65,7 +65,7 @@ void Send_Data_Packet_PWM(void)
 	uint8_t Uac;
 	// Формируем буфер со значениями напряжений
 	Get_Udc_ac_Values(&Udc, &Uac);
-	my_graph_byte = Udc;
+	//my_graph_byte = Udc;
 	//send_byte_to_graph();
 	Convert_Data_to_WPulse(Udc, &pwm_tx_buffer.Udc[0]);
 	Convert_Data_to_WPulse(Uac, &pwm_tx_buffer.Uac[0]);

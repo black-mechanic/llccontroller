@@ -42,7 +42,7 @@
 /*                             demonstration code based on hardware semaphore */
 /* This define is present in both CM7/CM4 projects                            */
 /* To comment when developping/debugging on a single core                     */
-#define DUAL_CORE_BOOT_SYNC_SEQUENCE
+//#define DUAL_CORE_BOOT_SYNC_SEQUENCE
 
 #if defined(DUAL_CORE_BOOT_SYNC_SEQUENCE)
 #ifndef HSEM_ID_0
@@ -64,6 +64,7 @@
 /* USER CODE BEGIN PV */
 static uint8_t rtt_graph_buffer[GRAPH_BUFFER_SIZE];
 volatile uint8_t my_graph_byte = 0; // Переменная должна быть глобальной!
+volatile uint32_t ADC_Start_Stop = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -176,6 +177,11 @@ Error_Handler();
   MX_NVIC_Init();
   /* USER CODE BEGIN 2 */
   //init_graph_rtt();
+  // Импульс сброса аппаратных ошибок
+  HAL_GPIO_WritePin(RESOL_GPIO_Port, RESOL_Pin, GPIO_PIN_SET);
+  HAL_Delay(1);	// По ТЗ достаточно 100 мкСек
+  HAL_GPIO_WritePin(RESOL_GPIO_Port, RESOL_Pin, GPIO_PIN_RESET);
+
   Run_Udc_Service_Collection();
   Run_Uac_Service_Collection();
   Run_Temp1_2_Service_Collection();
@@ -299,12 +305,15 @@ static void MX_NVIC_Init(void)
   /* ADC3_IRQn interrupt configuration */
   HAL_NVIC_SetPriority(ADC3_IRQn, 1, 0);
   HAL_NVIC_EnableIRQ(ADC3_IRQn);
-  /* TIM3_IRQn interrupt configuration */
-  HAL_NVIC_SetPriority(TIM3_IRQn, 0, 0);
-  HAL_NVIC_EnableIRQ(TIM3_IRQn);
   /* TIM7_IRQn interrupt configuration */
   HAL_NVIC_SetPriority(TIM7_IRQn, 2, 0);
   HAL_NVIC_EnableIRQ(TIM7_IRQn);
+  /* EXTI9_5_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(EXTI9_5_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
+  /* EXTI15_10_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
 }
 
 /* USER CODE BEGIN 4 */
@@ -452,15 +461,8 @@ void MPU_Config(void)
   MPU_InitStruct.BaseAddress = 0x30044000;
   MPU_InitStruct.Size = MPU_REGION_SIZE_16KB;
   MPU_InitStruct.AccessPermission = MPU_REGION_FULL_ACCESS;
+  MPU_InitStruct.DisableExec = MPU_INSTRUCTION_ACCESS_DISABLE;
   MPU_InitStruct.IsCacheable = MPU_ACCESS_NOT_CACHEABLE;
-
-  HAL_MPU_ConfigRegion(&MPU_InitStruct);
-
-  /** Initializes and configures the Region and the memory to be protected
-  */
-  MPU_InitStruct.Number = MPU_REGION_NUMBER3;
-  MPU_InitStruct.BaseAddress = 0x3800F000;
-  MPU_InitStruct.Size = MPU_REGION_SIZE_4KB;
 
   HAL_MPU_ConfigRegion(&MPU_InitStruct);
   /* Enables the MPU */

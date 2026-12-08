@@ -18,21 +18,18 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "dma.h"
 #include "tim.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "Halt_logic.h"
+#include "High_level_command_processing.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
-// Будут созданы две независимые структуры для команд в памяти SRAM1/2/3
-//typedef struct {
-//    uint32_t Port_E_mask;
-//    uint32_t Port_J_mask;
-//} gpio_cmd_t;
+
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -41,8 +38,8 @@
 /* DUAL_CORE_BOOT_SYNC_SEQUENCE: Define for dual core boot synchronization    */
 /*                             demonstration code based on hardware semaphore */
 /* This define is present in both CM7/CM4 projects                            */
-/* To comment when developping/debugging on a single core                     */
-#define DUAL_CORE_BOOT_SYNC_SEQUENCE
+/* To comment when developing/debugging on a single core                     */
+//#define DUAL_CORE_BOOT_SYNC_SEQUENCE
 
 #if defined(DUAL_CORE_BOOT_SYNC_SEQUENCE)
 #ifndef HSEM_ID_0
@@ -60,88 +57,19 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-// Двойной буфер готовых масок
-__attribute__((section(".ram_dma"), aligned(4))) volatile gpio_cmd_t mask_ring_buffer[2];
-
-// Индекс для записи и чтения
-__attribute__((section(".ram_dma"), aligned(4))) volatile uint32_t ready_idx;
-
-// Значения для команд 10, 20, 30, 40 и 50. Команды для значений 10 и менее, а также 60 и более игнорируются (не исполняются)
-const uint32_t portj_masks[6] = {0, GPIO_SET_PJ8_1, GPIO_SET_PJ8_0, GPIO_SET_PJ8_1, GPIO_SET_PJ8_0, 0};
-const uint32_t porte_masks[6] = {0, GPIO_SET_PE9_0, GPIO_SET_PE9_1, GPIO_SET_PE9_1, GPIO_SET_PE9_0, 0};
 
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 static void MPU_Config(void);
+static void MX_NVIC_Init(void);
 /* USER CODE BEGIN PFP */
-// Пин PB10 определён в MX как обычный GPIO.
-// Перенастроим его вручную чтобы MX не ломал нашу оптимизацию.
-void CLK_Pulse_Interrupt_Init(void);
+
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-// Это главная на всё ядро измерительная функция. Требует максимальной скорости и оптимизации для F=2 MHz
-#pragma GCC push_options
-#pragma GCC optimize ("O2")
-// Атрибут noinline гарантирует, что компилятор не "встроит" её тело обратно в обычную main
-__attribute__((section(".RamFunc"), noinline))
-void Fast_Pulse_Processing_Loop(void)
-{
-	uint32_t last_falling = 0xFFFFFFFF;	// Просто избегаем ложного срабатывания при первом сравнении
 
-	while (1)
-	{
-	    // Сверхплотный цикл ожидания изменения данных в регистре захвата спада
-	    uint32_t current_falling;
-	    do {
-	        current_falling = TIM2->CCR4; // Прямое чтение регистра железа
-	    } while (current_falling == last_falling);
-
-	    // МГНОВЕННО ПОДНИМАЕМ ПИН (Мы поймали спад на уровне изменения данных!)
-	    MCU_GPIO_Port->BSRR = MCU_Pin;
-
-	    // Сохраняем новое значение как базовое для следующего шага
-	    last_falling = current_falling;
-
-	    // Читаем значение фронта (оно уже железно защелкнуто в CCR3)
-	    uint32_t local_rising = TIM2->CCR3;
-
-	    // Оптимизированная branchless математика
-	    uint32_t raw_diff = current_falling - local_rising;
-	    uint32_t is_negative = raw_diff >> 31;
-	    uint32_t pulse_width = raw_diff + (is_negative * (TIM2->ARR + 1));
-
-	    uint32_t mask_bits = ((pulse_width >= 10) << 0)  |
-	                         ((pulse_width >= 20) << 1)  |
-	                         ((pulse_width >= 30) << 2)  |
-	                         ((pulse_width >= 40) << 3)  |
-	                         ((pulse_width >= 50) << 4);
-
-	    uint32_t leading_zeros = __CLZ(mask_bits);
-	    uint32_t next_state = 31 - leading_zeros;
-
-	    // Проверка валидности (20..60)
-	    uint32_t is_valid = (pulse_width >= 20) && (pulse_width <= 60);
-
-	    if (__builtin_expect(is_valid, 1))
-	    {
-	        uint32_t write_idx = 1 ^ ready_idx;
-
-	        mask_ring_buffer[write_idx].Port_E_mask = porte_masks[next_state];
-	        mask_ring_buffer[write_idx].Port_J_mask = portj_masks[next_state];
-
-	        // Атомарно публикуем новый индекс.
-            // Второй процесс (клок) мгновенно переключается на чтение этой половины!
-            ready_idx = write_idx;
-	    }
-
-	    // ОПУСКАЕМ ИЗМЕРИТЕЛНЫЙ ПИН
-	    MCU_GPIO_Port->BSRR = (uint32_t)MCU_Pin << 16;
-	}
-}
-#pragma GCC pop_options
 /* USER CODE END 0 */
 
 /**
@@ -181,51 +109,67 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
-
+  HAL_Delay(500);
   /* USER CODE END Init */
 
   /* USER CODE BEGIN SysInit */
-
+  // Включаем тактирование D2 SRAM3 (0x30040000) для M4 и DMA1
+  __HAL_RCC_D2SRAM3_CLK_ENABLE();
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_TIM2_Init();
+
+  /* Initialize interrupts */
+  MX_NVIC_Init();
+
   /* USER CODE BEGIN 2 */
-  // Обязательная начальная инициализация переменных в секции NOLOAD
-  mask_ring_buffer[0].Port_E_mask = GPIO_SET_PE9_0;
-  mask_ring_buffer[0].Port_J_mask = GPIO_SET_PJ8_0;
-  mask_ring_buffer[1].Port_E_mask = GPIO_SET_PE9_0;
-  mask_ring_buffer[1].Port_J_mask = GPIO_SET_PJ8_0;
-  ready_idx = 0;
-// Конфигурируем измерение таймером ширины импульса. Это и есть требуемая комбинация на пинах TOP/BOTTOM.
-  TIM2->SR = 0; // Сбрасываем все старые флаги
+  // Включаем тактирование SYSCFG и D2 SRAM3
+  __HAL_RCC_SYSCFG_CLK_ENABLE();
+  __HAL_RCC_D2SRAM3_CLK_ENABLE();
+  __DSB();
 
-// Запускаем оба канала независимо
-  HAL_TIM_IC_Start(&htim2, TIM_CHANNEL_3);
-  HAL_TIM_IC_Start(&htim2, TIM_CHANNEL_4);
-  //HAL_TIM_IC_Start_DMA(&htim2, TIM_CHANNEL_3, (uint32_t*)&dma_raw_rising, 1);
-  //HAL_TIM_IC_Start_DMA(&htim2, TIM_CHANNEL_4, (uint32_t*)&dma_raw_falling, 1);
+  // Настраиваем аппаратный DMA Burst в TIM2 (RM0399, раздел TIMx_DCR):
+  // DBA = 15 (смещение регистра TIM2->CCR3 в 32-битных словах: 0x3C / 4 = 15)
+  // DBL = 1  (передача 2 регистров подряд за один триггер: CCR3, затем CCR4)
+  TIM2->DCR = (1U << TIM_DCR_DBL_Pos) | (15U << TIM_DCR_DBA_Pos);
 
-//   Конфигурируем прерывание от управляющего сигнала CLK
-  CLK_Pulse_Interrupt_Init();
-// Импульс сброса аппаратных ошибок
-  HAL_GPIO_WritePin(RESOL_GPIO_Port, RESOL_Pin, GPIO_PIN_SET);
-  HAL_Delay(1);	// По ТЗ достаточно 100 мкСек
-  HAL_GPIO_WritePin(RESOL_GPIO_Port, RESOL_Pin, GPIO_PIN_RESET);
+  // Запускаем ОДИН поток DMA1_Stream2 на 32 слова (16 пар * 2 слова).
+  // Источник: виртуальный регистр пачки &TIM2->DMAR!
+  HAL_DMA_Start(&hdma_tim2_ch4, (uint32_t)&TIM2->DMAR, (uint32_t)dma_buf, BUF_PAIRS * 2U);
 
+  // Разрешаем запрос DMA ТОЛЬКО от 4-го канала (задний фронт) и запускаем счётчик TIM2
+  TIM2->SR   = 0;
+  TIM2->DIER = TIM_DIER_CC4DE;
+  TIM2->CCER |= (TIM_CCER_CC3E | TIM_CCER_CC4E);
+  TIM2->CNT = 0;
+  TIM2->CR1  |= TIM_CR1_CEN;
+
+  // Настраиваем и включаем прерывание клока PB11 для ядра M4
+  SYSCFG->EXTICR[2] = (SYSCFG->EXTICR[2] & ~SYSCFG_EXTICR3_EXTI11) | SYSCFG_EXTICR3_EXTI11_PB;
+  EXTI->RTSR1 |= EXTI_RTSR1_TR11;
+  EXTI->C2PR1 = EXTI_PR1_PR11;
+  EXTI->C2IMR1 |= EXTI_PR1_PR11;
+  NVIC_ClearPendingIRQ(EXTI15_10_IRQn);
+  NVIC_EnableIRQ(EXTI15_10_IRQn);
+
+  NVIC_DisableIRQ(TIM3_IRQn);
+  NVIC_ClearPendingIRQ(TIM3_IRQn);
+
+  //Run_Clock_TIM3();
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-// СЮДА ПЕРЕХОДИМ НАВСЕГДА
-  HAL_Delay(2000);
-  Fast_Pulse_Processing_Loop();
+
   while (1)
   {
 	__NOP();
-	  // СЮДА МЫ НЕ ПОПАДЁМ НИКОГДА
-	HAL_Delay(1000);
+	HAL_Delay(500);
+	// Поставить внутри while(1) на 1 проход или под условие:
+	//EXTI->SWIER1 = EXTI_SWIER1_SWIER11; // или (1UL << 11)
 	//HAL_GPIO_TogglePin(CM4_LED_GPIO_Port, CM4_LED_Pin);
     /* USER CODE END WHILE */
 
@@ -260,64 +204,18 @@ void PeriphCommonClock_Config(void)
   }
 }
 
+/**
+  * @brief NVIC Configuration.
+  * @retval None
+  */
+static void MX_NVIC_Init(void)
+{
+  /* EXTI15_10_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 1, 0);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+}
+
 /* USER CODE BEGIN 4 */
-
-#pragma GCC push_options
-#pragma GCC optimize ("O3") // Для обработчика лучше всего подходит O3 (максимальный инлайнинг)
-
-// Переносим обработчик в RAM домена D2, где он будет выполняться за 1 такт на инструкцию
-__attribute__((section(".RamFunc"), noinline))
-void EXTI15_10_IRQHandler(void)
-{
-	// 1. Кэшируем указатели прямо в регистры процессора, чтобы исключить обращения к памяти
-	    volatile uint32_t *const exti_c2pr1 = &(EXTI->C2PR1);
-
-	    // 2. Мгновенно сбрасываем флаг EXTI11 (всего 1 процессорная инструкция STR)
-	    *exti_c2pr1 = (1U << 11);
-
-	    // Атомарно фиксируем самый свежий индекс, подготовленный первым процессором.
-	    // Процессор M4 сделает это одной ассемблерной инструкцией LDR за 1 такт.
-	    uint32_t current_idx = ready_idx;
-
-	   // Применяем маски напрямую к портам GPIO без всякой математики!
-	   GPIOE->ODR = mask_ring_buffer[current_idx].Port_E_mask;
-	   GPIOJ->ODR = mask_ring_buffer[current_idx].Port_J_mask;
-
-	   // Сбрасываем счетчик в ноль, чтобы гарантировать отсчет полного периода
-	   TIM3->CNT = 0;
-	   // Запускаем таймер. Он отсчитает ARR, вызовет прерывание TIM3_IRQHandler на M7 и сам выключится.
-	   TIM3->CR1 |= TIM_CR1_CEN;
-	   // Только для отладки. PIN INB2
-	   //HAL_GPIO_TogglePin(TOP1_GPIO_Port, TOP1_Pin);
-}
-#pragma GCC pop_options
-
-void CLK_Pulse_Interrupt_Init(void)
-{
-    // 2. Полная зачистка линии 11
-    EXTI->RTSR1 &= ~(1U << 11);
-    EXTI->FTSR1 &= ~(1U << 11);
-    EXTI->C2EMR1 &= ~(1U << 11);
-    EXTI->C2IMR1 &= ~(1U << 11);
-    EXTI->PR1 = (1U << 11);
-    EXTI->C2PR1 = (1U << 11);
-    __NOP(); __NOP();
-
-    // 3. Привязываем линию EXTI11 к физическому пину PB11 через массив EXTICR
-    SYSCFG->EXTICR[2] &= ~SYSCFG_EXTICR3_EXTI11;
-    SYSCFG->EXTICR[2] |=  SYSCFG_EXTICR3_EXTI11_PB;
-
-    // 4. Включаем детектор нарастающего фронта (Rising Edge)
-    EXTI->RTSR1 |= (1U << 11);
-
-    // 5. Включаем маску ПРЕРЫВАНИЙ (Interrupt) для ядра M4
-    EXTI->C2IMR1 |= (1U << 11);
-
-    // 6. Настраиваем NVIC для ядра Cortex-M4
-    // Задаем самый высокий приоритет (0), чтобы прерывание никто не мог прервать
-    HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
-    HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
-}
 
 /* USER CODE END 4 */
 
@@ -354,6 +252,17 @@ void MPU_Config(void)
   MPU_InitStruct.AccessPermission = MPU_REGION_FULL_ACCESS;
   MPU_InitStruct.IsCacheable = MPU_ACCESS_CACHEABLE;
   MPU_InitStruct.IsBufferable = MPU_ACCESS_BUFFERABLE;
+
+  HAL_MPU_ConfigRegion(&MPU_InitStruct);
+
+  /** Initializes and configures the Region and the memory to be protected
+  */
+  MPU_InitStruct.Number = MPU_REGION_NUMBER2;
+  MPU_InitStruct.BaseAddress = 0x10040000;
+  MPU_InitStruct.Size = MPU_REGION_SIZE_16KB;
+  MPU_InitStruct.DisableExec = MPU_INSTRUCTION_ACCESS_DISABLE;
+  MPU_InitStruct.IsCacheable = MPU_ACCESS_NOT_CACHEABLE;
+  MPU_InitStruct.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;
 
   HAL_MPU_ConfigRegion(&MPU_InitStruct);
   /* Enables the MPU */

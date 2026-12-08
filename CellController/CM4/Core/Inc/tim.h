@@ -35,7 +35,7 @@ extern "C" {
 extern TIM_HandleTypeDef htim2;
 
 /* USER CODE BEGIN Private defines */
-
+extern DMA_HandleTypeDef hdma_tim2_ch4;
 /* USER CODE END Private defines */
 
 void MX_TIM2_Init(void);

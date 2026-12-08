@@ -5,9 +5,10 @@
  *      Author: oav
  */
 
+#include "../../../CM7/Core/Inc/Halt_logic.h"
+
 #include "main.h"
 #include "gpio.h"
-#include "Halt_logic.h"
 
 void Block_MCU_Pin(void)
 {

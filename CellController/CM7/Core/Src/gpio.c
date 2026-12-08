@@ -33,7 +33,6 @@
 /* USER CODE END 1 */
 
 /** Configure pins
-     VREF+   ------> VREFBUF_OUT
      PA13 (JTMS/SWDIO)   ------> DEBUG_JTMS-SWDIO
      PA14 (JTCK/SWCLK)   ------> DEBUG_JTCK-SWCLK
      PA15 (JTDI)   ------> DEBUG_JTDI
@@ -46,14 +45,41 @@ void MX_GPIO_Init(void)
   GPIO_InitTypeDef GPIO_InitStruct = {0};
 
   /* GPIO Ports Clock Enable */
+  __HAL_RCC_GPIOE_CLK_ENABLE();
   __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
   __HAL_RCC_GPIOD_CLK_ENABLE();
 
-  /*Configure GPIO pins : e_NTC_Pin e_I_s_Pin e_U_dc_Pin */
-  GPIO_InitStruct.Pin = e_NTC_Pin|e_I_s_Pin|e_U_dc_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(RESOL_GPIO_Port, RESOL_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(MCU_GPIO_Port, MCU_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin : RESOL_Pin */
+  GPIO_InitStruct.Pin = RESOL_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(RESOL_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : MCU_Pin */
+  GPIO_InitStruct.Pin = MCU_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+  HAL_GPIO_Init(MCU_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : NTC__Pin I_s__Pin U_dc__Pin */
+  GPIO_InitStruct.Pin = NTC__Pin|I_s__Pin|U_dc__Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : e_FOut1_Pin e_FOut2_Pin */
+  GPIO_InitStruct.Pin = e_FOut1_Pin|e_FOut2_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
