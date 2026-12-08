@@ -36,9 +36,10 @@ void EXTI15_10_IRQHandler(void)
         //    Сдвиг вправо на 1 (>> 1) переводит счётчик слов в счётчик завершённых пар (16..1).
         uint32_t pairs_left = DMA1_Stream2->NDTR >> 1;
         // Или от Perplexity
-        // uint32_t pairs_left = (DMA1_Stream2->NDTR + 1U) >> 1;
-        uint32_t idx        = (BUF_PAIRS - pairs_left - 1U) & BUF_MASK;
-
+        // Чтение последнего отсчёта. Небезопасно.
+        //uint32_t idx = (BUF_PAIRS - pairs_left - 1U) & BUF_MASK;
+        // Или от Deepseek. Защита от несинхронного чтения пары rising - falling путём чтения предыдущего измерения.
+        uint32_t idx = (BUF_PAIRS - pairs_left - 2) & BUF_MASK;
         // 3. Читаем гарантированно парные значения одного импульса
         uint32_t rising      = dma_buf[idx].rising;
         uint32_t falling     = dma_buf[idx].falling;
@@ -53,15 +54,15 @@ void EXTI15_10_IRQHandler(void)
         	pw_counter = 0;
         }
 
-        // 4. Классификация ширины (пороги 15, 25, 35, 45 под 100 МГц)
-        uint32_t mask_bits = ((pulse_width >= 5U)  << 0) |
-                             ((pulse_width >= 15U) << 1) |
-                             ((pulse_width >= 25U) << 2) |
-                             ((pulse_width >= 35U) << 3) |
-                             ((pulse_width >= 45U) << 4);
+        // 4. Классификация ширины (пороги 150, 250, 350, 450 под 100 МГц)
+        uint32_t mask_bits = ((pulse_width >= 50U)  << 0) |
+                             ((pulse_width >= 150U) << 1) |
+                             ((pulse_width >= 250U) << 2) |
+                             ((pulse_width >= 350U) << 3) |
+                             ((pulse_width >= 450U) << 4);
 
         uint32_t next_state = 31U - __CLZ(mask_bits);
-        uint32_t is_valid   = (pulse_width >= 15U) && (pulse_width <= 55U);
+        uint32_t is_valid   = (pulse_width >= 150U) && (pulse_width <= 550U);
 
         if (__builtin_expect(is_valid, 1))
         {

@@ -124,7 +124,6 @@ int main(void)
 
   /* Initialize interrupts */
   MX_NVIC_Init();
-
   /* USER CODE BEGIN 2 */
   // Включаем тактирование SYSCFG и D2 SRAM3
   __HAL_RCC_SYSCFG_CLK_ENABLE();
