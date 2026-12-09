@@ -27,7 +27,7 @@
 /* USER CODE BEGIN Includes */
 #include "ADC_data_collection.h"
 #include "Packet_data_transmission.h"
-#include "SEGGER_RTT.h"
+#include "Halt_logic.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -42,7 +42,7 @@
 /*                             demonstration code based on hardware semaphore */
 /* This define is present in both CM7/CM4 projects                            */
 /* To comment when developping/debugging on a single core                     */
-//#define DUAL_CORE_BOOT_SYNC_SEQUENCE
+#define DUAL_CORE_BOOT_SYNC_SEQUENCE
 
 #if defined(DUAL_CORE_BOOT_SYNC_SEQUENCE)
 #ifndef HSEM_ID_0
@@ -50,8 +50,6 @@
 #endif
 #endif /* DUAL_CORE_BOOT_SYNC_SEQUENCE */
 
-// Размер буфера для графика (выберите с запасом, например, 256 или 512 байт)
-#define GRAPH_BUFFER_SIZE 256
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -62,8 +60,6 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-static uint8_t rtt_graph_buffer[GRAPH_BUFFER_SIZE];
-volatile uint8_t my_graph_byte = 0; // Переменная должна быть глобальной!
 volatile uint32_t ADC_Start_Stop = 0;
 /* USER CODE END PV */
 
@@ -78,18 +74,7 @@ void User_MPU_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-void init_graph_rtt(void)
-{
-    // Инициализируем Канал №1 и даем ему имя "JScope_B" (B = unsigned 8-bit byte)
-    SEGGER_RTT_ConfigUpBuffer(1, "JScope_u2", rtt_graph_buffer, GRAPH_BUFFER_SIZE, SEGGER_RTT_MODE_NO_BLOCK_SKIP);
-}
-void send_byte_to_graph(void)
-{
-	uint16_t data = 0;
-	data = (uint16_t)my_graph_byte;
-    // Отправляем ровно 1 байт из переменной value в Канал №1
-    SEGGER_RTT_Write(1, &data, 2);
-}
+
 /* USER CODE END 0 */
 
 /**
@@ -176,16 +161,18 @@ Error_Handler();
   /* Initialize interrupts */
   MX_NVIC_Init();
   /* USER CODE BEGIN 2 */
-  //init_graph_rtt();
+
   // Импульс сброса аппаратных ошибок
   HAL_GPIO_WritePin(RESOL_GPIO_Port, RESOL_Pin, GPIO_PIN_SET);
   HAL_Delay(1);	// По ТЗ достаточно 100 мкСек
   HAL_GPIO_WritePin(RESOL_GPIO_Port, RESOL_Pin, GPIO_PIN_RESET);
 
+  // Проверим состояние входов сигналов аварий
+  Check_Initial_Faults();
+
   Run_Udc_Service_Collection();
   Run_Uac_Service_Collection();
   Run_Temp1_2_Service_Collection();
-  //HAL_Delay(500);		// Дадим время на сбор и подготовку начальных аналоговых значений.
   Init_Data_transmission();
   /* USER CODE END 2 */
 
@@ -196,7 +183,6 @@ Error_Handler();
   	HAL_Delay(500);
   	//uint8_t current_voltage = Get_Latest_ADC3_Value();
   	//Send_Data_Packet_PWM();
-  	//SEGGER_RTT_WriteString(0, "Hello");
 	__NOP();
 	//HAL_GPIO_TogglePin(CM7_LED_GPIO_Port, CM7_LED_Pin);
     /* USER CODE END WHILE */
@@ -300,75 +286,26 @@ static void MX_NVIC_Init(void)
   HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 4, 0);
   HAL_NVIC_EnableIRQ(DMA1_Stream0_IRQn);
   /* ADC_IRQn interrupt configuration */
-  HAL_NVIC_SetPriority(ADC_IRQn, 1, 0);
+  HAL_NVIC_SetPriority(ADC_IRQn, 3, 0);
   HAL_NVIC_EnableIRQ(ADC_IRQn);
   /* ADC3_IRQn interrupt configuration */
-  HAL_NVIC_SetPriority(ADC3_IRQn, 1, 0);
+  HAL_NVIC_SetPriority(ADC3_IRQn, 3, 0);
   HAL_NVIC_EnableIRQ(ADC3_IRQn);
   /* TIM7_IRQn interrupt configuration */
-  HAL_NVIC_SetPriority(TIM7_IRQn, 2, 0);
+  HAL_NVIC_SetPriority(TIM7_IRQn, 1, 0);
   HAL_NVIC_EnableIRQ(TIM7_IRQn);
   /* EXTI9_5_IRQn interrupt configuration */
-  HAL_NVIC_SetPriority(EXTI9_5_IRQn, 0, 0);
+  HAL_NVIC_SetPriority(EXTI9_5_IRQn, 2, 0);
   HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
   /* EXTI15_10_IRQn interrupt configuration */
-  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 2, 0);
   HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+  /* TIM3_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(TIM3_IRQn, 4, 0);
+  HAL_NVIC_EnableIRQ(TIM3_IRQn);
 }
 
 /* USER CODE BEGIN 4 */
-
-void Init_Halt_Logic(void)
-{
-// Включаем прерывание от пинов с источниками ошибок
-	// 1. Полная зачистка линий EXTI 13, 14, 15 для ядра M7
-	// Сбрасываем триггеры фронтов
-	EXTI->RTSR1 &= ~((1U << 13) | (1U << 14) | (1U << 15));
-	EXTI->FTSR1 &= ~((1U << 13) | (1U << 14) | (1U << 15));
-
-	// Отключаем маски событий и прерываний для M7 (CPU1)
-	EXTI->EMR1  &= ~((1U << 13) | (1U << 14) | (1U << 15));
-	EXTI->IMR1  &= ~((1U << 13) | (1U << 14) | (1U << 15));
-
-	// Очищаем старые флаги прерываний (пишем 1 для очистки)
-	EXTI->PR1   =  ((1U << 13) | (1U << 14) | (1U << 15));
-	__NOP(); __NOP(); // Короткая пауза для синхронизации шины после очистки
-
-	// 2. Привязываем линии EXTI13, EXTI14, EXTI15 к порту GPIOB
-	// Все эти линии находятся в регистре SYSCFG->EXTICR[3] (он же EXTICR4 в мануале)
-	// Сначала очищаем маски для линий 13, 14, 15
-	SYSCFG->EXTICR[3] &= ~(SYSCFG_EXTICR4_EXTI13 | SYSCFG_EXTICR4_EXTI14 | SYSCFG_EXTICR4_EXTI15);
-
-	// Направляем их на порт GPIOB (значение 0x0001 для каждого поля)
-	SYSCFG->EXTICR[3] |=  (SYSCFG_EXTICR4_EXTI13_PB | SYSCFG_EXTICR4_EXTI14_PB | SYSCFG_EXTICR4_EXTI15_PB);
-
-	// 3. Включаем детектор нарастающего фронта (Rising Edge) для всех трех линий
-	EXTI->RTSR1 |= ((1U << 13) | (1U << 14) | (1U << 15));
-
-	// Если нужен спадающий фронт (Falling Edge), раскомментируйте строку ниже:
-	// EXTI->FTSR1 |= ((1U << 13) | (1U << 14) | (1U << 15));
-
-	// 4. Включаем маску ПРЕРЫВАНИЙ (Interrupt) для ядра M7 (CPU1)
-	EXTI->IMR1  |= ((1U << 13) | (1U << 14) | (1U << 15));
-
-	// 5. Настраиваем NVIC для ядра Cortex-M7
-	// Задаем самый высокий приоритет (0), чтобы прерывание никто не мог прервать
-	HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
-	HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
-}
-
-// Позже окультурим в отдельную функцию
-#define MCU_GPIO_Port GPIOB	//Этим "владеет" ядро M4
-#define MCU_Pin GPIO_PIN_0
-void EXTI15_10_IRQHandler(void) {
-    // Просто сбрасываем флаг всех линий, чтобы выйти из прерывания
-	 EXTI->PR1 = ((1U << 13) | (1U << 14) | (1U << 15));
-
- // Переключаем пин в режим Alternate Function. Теперь Периодическое переключение пина MCU
- //  командой MCU_GPIO_Port->ODR ^= MCU_Pin (для предотвращения события HALT) в модуле main перестанет работать
-	MCU_GPIO_Port->MODER &= ~(3UL << (POSITION_VAL(MCU_Pin) * 2));
-	MCU_GPIO_Port->MODER |=  (2UL << (POSITION_VAL(MCU_Pin) * 2));
-}
 
 void User_MPU_Config(void)
 {// Пока используем сгенерированную CubeMX функцию, но эту оставим про запас.

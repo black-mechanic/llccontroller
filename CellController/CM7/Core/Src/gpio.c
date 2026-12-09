@@ -68,17 +68,17 @@ void MX_GPIO_Init(void)
   GPIO_InitStruct.Pin = MCU_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
   HAL_GPIO_Init(MCU_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : NTC__Pin I_s__Pin U_dc__Pin */
-  GPIO_InitStruct.Pin = NTC__Pin|I_s__Pin|U_dc__Pin;
+  /*Configure GPIO pins : NTC_Pin I_s_Pin U_dc_Pin */
+  GPIO_InitStruct.Pin = NTC_Pin|I_s_Pin|U_dc_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : e_FOut1_Pin e_FOut2_Pin */
-  GPIO_InitStruct.Pin = e_FOut1_Pin|e_FOut2_Pin;
+  /*Configure GPIO pins : FOut1_Pin FOut2_Pin */
+  GPIO_InitStruct.Pin = FOut1_Pin|FOut2_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);

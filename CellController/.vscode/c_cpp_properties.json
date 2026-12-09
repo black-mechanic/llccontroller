@@ -1,0 +1,20 @@
+{
+  "configurations": [
+    {
+      "name": "windows-gcc-x64",
+      "includePath": [
+        "${workspaceFolder}/**"
+      ],
+      "defines": [
+        "USE_HAL_DRIVER",
+        "STM32H745xx",
+        "CORE_CM7"
+      ],
+      "cStandard": "${default}",
+      "intelliSenseMode": "windows-gcc-x64",
+      "cppStandard": "${default}",
+      "compilerPath": "gcc"
+    }
+  ],
+  "version": 4
+}

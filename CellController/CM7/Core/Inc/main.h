@@ -60,6 +60,9 @@ void send_byte_to_graph(void);
 #define ADC_Temp_Period ADC_TEMP_PERIOD
 #define Send_data_period SEND_DATA_PERIOD
 #define ADC_Udc_Period ADC_UDC_PERIOD
+#define TIM7_Prescaler TIM7_PRESCALER
+#define TIM4_PWM_Base TIM4_PWM_BASE
+#define TIM4_Prescaler TIM4_PRESCALER
 #define RESOL_Pin GPIO_PIN_2
 #define RESOL_GPIO_Port GPIOE
 #define Uac_STM_Pin GPIO_PIN_0
@@ -72,23 +75,23 @@ void send_byte_to_graph(void);
 #define TH2_STM_GPIO_Port GPIOA
 #define MCU_Pin GPIO_PIN_0
 #define MCU_GPIO_Port GPIOB
-#define NTC__Pin GPIO_PIN_13
-#define NTC__GPIO_Port GPIOB
-#define NTC__EXTI_IRQn EXTI15_10_IRQn
-#define I_s__Pin GPIO_PIN_14
-#define I_s__GPIO_Port GPIOB
-#define I_s__EXTI_IRQn EXTI15_10_IRQn
-#define U_dc__Pin GPIO_PIN_15
-#define U_dc__GPIO_Port GPIOB
-#define U_dc__EXTI_IRQn EXTI15_10_IRQn
+#define NTC_Pin GPIO_PIN_13
+#define NTC_GPIO_Port GPIOB
+#define NTC_EXTI_IRQn EXTI15_10_IRQn
+#define I_s_Pin GPIO_PIN_14
+#define I_s_GPIO_Port GPIOB
+#define I_s_EXTI_IRQn EXTI15_10_IRQn
+#define U_dc_Pin GPIO_PIN_15
+#define U_dc_GPIO_Port GPIOB
+#define U_dc_EXTI_IRQn EXTI15_10_IRQn
 #define U_T_tx_Pin GPIO_PIN_15
 #define U_T_tx_GPIO_Port GPIOD
-#define e_FOut1_Pin GPIO_PIN_8
-#define e_FOut1_GPIO_Port GPIOB
-#define e_FOut1_EXTI_IRQn EXTI9_5_IRQn
-#define e_FOut2_Pin GPIO_PIN_9
-#define e_FOut2_GPIO_Port GPIOB
-#define e_FOut2_EXTI_IRQn EXTI9_5_IRQn
+#define FOut1_Pin GPIO_PIN_8
+#define FOut1_GPIO_Port GPIOB
+#define FOut1_EXTI_IRQn EXTI9_5_IRQn
+#define FOut2_Pin GPIO_PIN_9
+#define FOut2_GPIO_Port GPIOB
+#define FOut2_EXTI_IRQn EXTI9_5_IRQn
 
 /* USER CODE BEGIN Private defines */
 extern volatile uint32_t ADC_Start_Stop;

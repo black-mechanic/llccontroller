@@ -24,6 +24,7 @@
 /* USER CODE BEGIN Includes */
 #include "ADC_data_collection.h"
 #include "Packet_data_transmission.h"
+#include "Halt_logic.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -58,9 +59,6 @@
 
 /* External variables --------------------------------------------------------*/
 extern DMA_HandleTypeDef hdma_adc2;
-extern ADC_HandleTypeDef hadc1;
-extern ADC_HandleTypeDef hadc2;
-extern ADC_HandleTypeDef hadc3;
 extern TIM_HandleTypeDef htim7;
 /* USER CODE BEGIN EV */
 
@@ -232,35 +230,13 @@ void DMA1_Stream0_IRQHandler(void)
 }
 
 /**
-  * @brief This function handles ADC1 and ADC2 global interrupts.
-  */
-void ADC_IRQHandler(void)
-{
-  /* USER CODE BEGIN ADC_IRQn 0 */
-	// Проверяем флаг окончания преобразования ADC1
-	if (ADC1->ISR & ADC_ISR_EOC)
-	{
-		// Чтение регистра DR автоматически сбрасывает флаг EOC
-		Uac_ADC = (uint16_t)(ADC1->DR);
-
-		// Защита конвейера Cortex-M7 от повторного входа в ISR
-		(void)ADC1->ISR;
-
-		// Поднимаем флаг "Данные готовы"
-		Uac_Data_Ready = 1;
-	}
-  /* USER CODE END ADC_IRQn 0 */
-  /* USER CODE BEGIN ADC_IRQn 1 */
-
-  /* USER CODE END ADC_IRQn 1 */
-}
-
-/**
   * @brief This function handles TIM7 global interrupt.
   */
 void TIM7_IRQHandler(void)
 {
-  /* USER CODE BEGIN TIM7_IRQn 0 */
+	/* USER CODE BEGIN TIM7_IRQn 0 */
+	MCU_GPIO_Port->ODR ^= MCU_Pin;
+	// По этому таймеру измерянные данные отправляются пакетами на уровень выше
 	// Проверяем, что прерывание вызвано флагом обновления (UIF)
 	if (TIM7->SR & TIM_SR_UIF)
 	{
@@ -270,38 +246,13 @@ void TIM7_IRQHandler(void)
 		// чтобы конвейер успел обработать сброс флага до выхода из ISR)
 		(void)TIM7->SR;
 	}
-  /* USER CODE END TIM7_IRQn 0 */
-  /* USER CODE BEGIN TIM7_IRQn 1 */
+	/* USER CODE END TIM7_IRQn 0 */
+	/* USER CODE BEGIN TIM7_IRQn 1 */
+	// Отправляем измеренные значения наверх в полуплечо
 	Send_Data_Packet_PWM();
-  /* USER CODE END TIM7_IRQn 1 */
-}
-
-/**
-  * @brief This function handles ADC3 global interrupt.
-  */
-void ADC3_IRQHandler(void)
-{
-  /* USER CODE BEGIN ADC3_IRQn 0 */
-	//HAL_GPIO_WritePin(FOut_1_Ind_GPIO_Port, FOut_1_Ind_Pin, GPIO_PIN_RESET);
-	ADC_Start_Stop = 1;
-	// Проверяем флаг окончания регулярного преобразования (EOC)
-	if (ADC3->ISR & ADC_ISR_EOC)
-	{
-		if(Udc_Data_Ready == 0)
-		{
-			// Чтение регистра DR автоматически сбрасывает флаг EOC в железе!
-			Udc_ADC = (uint8_t)(ADC3->DR);
-			// Поднимаем флаг "Данные готовы"
-			Udc_Data_Ready = 1;
-		}
-
-		// Делаем холостое чтение ISR для защиты конвейера Cortex-M7 от повторного входа
-		(void)ADC3->ISR;
-	}
-  /* USER CODE END ADC3_IRQn 0 */
-  /* USER CODE BEGIN ADC3_IRQn 1 */
-
-  /* USER CODE END ADC3_IRQn 1 */
+	// Перекидываем пин для сброса логики блокировки.
+	MCU_GPIO_Port->ODR ^= MCU_Pin;
+	/* USER CODE END TIM7_IRQn 1 */
 }
 
 /* USER CODE BEGIN 1 */

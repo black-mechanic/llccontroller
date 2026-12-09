@@ -1,0 +1,43 @@
+If:
+  PathMatch: .*CM7/.*
+CompileFlags:
+  Add:
+    - --target=arm-none-eabi
+    - -mcpu=cortex-m7
+    - -mthumb
+    - -ffreestanding
+    - -DUSE_HAL_DRIVER
+    - -DSTM32H745xx
+    - -DCORE_CM7
+    - -include
+    - stdint.h
+    - -isystem
+    - c:/Program Files/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.14.3.rel1.win32_1.0.100.202602081740/tools/arm-none-eabi/include
+    - -Ic:/Projects/Tranzit/LLCController/CellController/CM7/Core/Inc
+    - -Ic:/Projects/Tranzit/LLCController/CellController/Drivers/STM32H7xx_HAL_Driver/Inc
+    - -Ic:/Projects/Tranzit/LLCController/CellController/Drivers/STM32H7xx_HAL_Driver/Inc/Legacy
+    - -Ic:/Projects/Tranzit/LLCController/CellController/Drivers/CMSIS/Device/ST/STM32H7xx/Include
+    - -Ic:/Projects/Tranzit/LLCController/CellController/Drivers/CMSIS/Include
+
+---
+
+If:
+  PathMatch: .*CM4/.*
+CompileFlags:
+  Add:
+    - --target=arm-none-eabi
+    - -mcpu=cortex-m4
+    - -mthumb
+    - -ffreestanding
+    - -DUSE_HAL_DRIVER
+    - -DSTM32H745xx
+    - -DCORE_CM4
+    - -include
+    - stdint.h
+    - -isystem
+    - c:/Program Files/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.14.3.rel1.win32_1.0.100.202602081740/tools/arm-none-eabi/include
+    - -Ic:/Projects/Tranzit/LLCController/CellController/CM4/Core/Inc
+    - -Ic:/Projects/Tranzit/LLCController/CellController/Drivers/STM32H7xx_HAL_Driver/Inc
+    - -Ic:/Projects/Tranzit/LLCController/CellController/Drivers/STM32H7xx_HAL_Driver/Inc/Legacy
+    - -Ic:/Projects/Tranzit/LLCController/CellController/Drivers/CMSIS/Device/ST/STM32H7xx/Include
+    - -Ic:/Projects/Tranzit/LLCController/CellController/Drivers/CMSIS/Include

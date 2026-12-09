@@ -22,7 +22,7 @@ volatile uint32_t pw_counter = 0;
 
 
 #pragma GCC push_options
-#pragma GCC optimize ("O0")
+#pragma GCC optimize ("O2")
 
 __attribute__((section(".RamFunc")))
 void EXTI15_10_IRQHandler(void)
@@ -71,8 +71,8 @@ void EXTI15_10_IRQHandler(void)
         }
 
         // 5. Запускаем одиночный отсчёт TIM3 (15 мкс до АЦП на ядре M7)
-        //TIM3->CNT = 0;
-        //TIM3->CR1 |= TIM_CR1_CEN;
+        TIM3->CNT = 0;
+        TIM3->CR1 |= TIM_CR1_CEN;
     }
 }
 

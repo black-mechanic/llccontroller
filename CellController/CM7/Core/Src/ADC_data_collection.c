@@ -210,3 +210,67 @@ void Get_Temp1_2_Values(uint8_t *Temp1, uint8_t *Temp2)
 		 __set_PRIMASK(primask_bit);
 
 }
+
+/**
+  * @brief This function handles TIM3 global interrupt.
+  */
+void TIM3_IRQHandler(void)
+{
+	if (TIM3->SR & TIM_SR_UIF)
+	{
+		// Сбрасываем флаг таймера и очищаем конвейер Cortex-M7
+		TIM3->SR = ~TIM_SR_UIF;
+		(void)TIM3->SR;
+
+		// Одновременный запуск ADC1 и ADC3
+		if ((ADC1->CR & ADC_CR_ADSTART) == 0)
+		{
+			ADC1->CR |= ADC_CR_ADSTART;
+		}
+
+		if ((ADC3->CR & ADC_CR_ADSTART) == 0)
+		{
+			ADC3->CR |= ADC_CR_ADSTART;
+		}
+	}
+}
+/**
+  * @brief This function handles ADC1 and ADC2 global interrupts.
+  */
+void ADC_IRQHandler(void)
+{
+	// Проверяем флаг окончания преобразования ADC1
+	if (ADC1->ISR & ADC_ISR_EOC)
+	{
+		// Чтение регистра DR автоматически сбрасывает флаг EOC
+		Uac_ADC = (uint16_t)(ADC1->DR);
+
+		// Защита конвейера Cortex-M7 от повторного входа в ISR
+		(void)ADC1->ISR;
+
+		// Поднимаем флаг "Данные готовы"
+		Uac_Data_Ready = 1;
+	}
+}
+
+/**
+  * @brief This function handles ADC3 global interrupt.
+  */
+void ADC3_IRQHandler(void)
+{
+	ADC_Start_Stop = 1;
+	// Проверяем флаг окончания регулярного преобразования (EOC)
+	if (ADC3->ISR & ADC_ISR_EOC)
+	{
+		if(Udc_Data_Ready == 0)
+		{
+			// Чтение регистра DR автоматически сбрасывает флаг EOC в железе!
+			Udc_ADC = (uint8_t)(ADC3->DR);
+			// Поднимаем флаг "Данные готовы"
+			Udc_Data_Ready = 1;
+		}
+
+		// Делаем холостое чтение ISR для защиты конвейера Cortex-M7 от повторного входа
+		(void)ADC3->ISR;
+	}
+}

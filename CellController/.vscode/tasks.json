@@ -1,0 +1,24 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Update clangd index (compile_commands.json)",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-NoProfile",
+                "-Command",
+                "Get-ChildItem -Recurse -Filter *.c | ForEach-Object { [PSCustomObject]@{ directory = (Get-Location).Path; command = \"arm-none-eabi-gcc -c `\"$($_.FullName)`\"\"; file = $_.FullName } } | ConvertTo-Json | Out-File -Encoding UTF8 compile_commands.json"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "reveal": "silent",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        }
+    ]
+}
